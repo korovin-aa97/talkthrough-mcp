@@ -29,12 +29,11 @@ jobs:
             ~/.cache/huggingface
             .venv
           key: ${{ runner.os }}-py3.12-talkthrough-${{ hashFiles('uv.lock') }}
-      - name: Cache diarization models (URLs + sha256 are pinned, assets immutable)
+      - name: Cache diarization models by model pins
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/.cache/talkthrough-test-models
-          # v2: default embedding model switched to nemo_en_titanet_small
-          key: ${{ runner.os }}-diarize-models-v2
+          key: ${{ runner.os }}-diarize-models-${{ hashFiles('src/talkthrough_mcp/core/diarize.py') }}
       - run: uv sync --frozen --extra diarization --extra url
       - run: uv run ruff check
       - run: uv run mypy src
@@ -214,12 +213,11 @@ jobs:
         with:
           path: ~/.cache/huggingface
           key: ${{ runner.os }}-py3.12-talkthrough-${{ hashFiles('uv.lock') }}
-      - name: Cache diarization models (URLs + sha256 are pinned, assets immutable)
+      - name: Cache diarization models by model pins
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: .talkthrough-ci/models
-          # v2: default embedding model switched to nemo_en_titanet_small
-          key: ${{ runner.os }}-diarize-models-v2
+          key: ${{ runner.os }}-diarize-models-${{ hashFiles('src/talkthrough_mcp/core/diarize.py') }}
       - run: uv sync --frozen --extra diarization
       - run: uv run ruff check
       - run: uv run pytest tests/unit -q

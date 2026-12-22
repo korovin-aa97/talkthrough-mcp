@@ -829,13 +829,13 @@ EMBEDDING_MODELS: dict[str, ModelSpec] = {
     "wespeaker_en_voxceleb_resnet34_LM": ModelSpec(
         name="wespeaker_en_voxceleb_resnet34_LM",
         url=f"{_EMBEDDING_TAG}/wespeaker_en_voxceleb_resnet34_LM.onnx",
-        sha256="e9848563da86f263117134dfd7ad63c92355b37de492b55e325400c9d9c39012",
+        sha256="ce2c5db3fb2c438f1d58de35577c951bc27ea0d41ef74968de4a480a1a59e39b",
         license="CC-BY-4.0",
     ),
     "3dspeaker_speech_campplus_sv_en_voxceleb_16k": ModelSpec(
         name="3dspeaker_speech_campplus_sv_en_voxceleb_16k",
         url=f"{_EMBEDDING_TAG}/3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx",
-        sha256="357a834f702b80161e5b981182c038e18553c1f2ca752ed6cec2052365d4129b",
+        sha256="98daf9bcf1c8abf3db374fec4c27a5eda7c58705bb3f180d057b085a72a88bb5",
         license="Apache-2.0",
     ),
     # NGC model card: "covered by the license of the NeMo Toolkit" → Apache-2.0
@@ -943,8 +943,8 @@ def ensure_model_file(spec: ModelSpec) -> Path:
         if digest != spec.sha256:
             raise ToolFailureError(
                 f"diarization model {asset_name!r} failed sha256 verification "
-                f"(expected {spec.sha256}, got {digest}) — retry; if it persists, "
-                "report it: the pinned asset should never change"
+                f"(expected {spec.sha256}, got {digest}) — check for a Talkthrough update "
+                "and retry. If it persists, report the mismatch."
             )
         if spec.archive_member is None:
             os.replace(download_path, target)

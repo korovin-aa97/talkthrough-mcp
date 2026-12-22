@@ -16,6 +16,7 @@ Ordering note: tests that MUTATE the job store come last.
 from __future__ import annotations
 
 import os
+import shutil
 from collections.abc import Iterator
 from itertools import pairwise
 from pathlib import Path
@@ -558,25 +559,38 @@ def test_full_force_preserves_active_and_pending_names_transactionally(
     assert not list(directory.glob(f"{jobs.REPROCESS_PREFIX}*"))
 
 
+@pytest.fixture
+def amend_job(
+    two_voice: ProcessResult, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> ProcessResult:
+    """Start each model change from the same unmodified two-voice job."""
+    job_id = two_voice.manifest.job_id
+    source = jobs.job_dir(job_id)
+    monkeypatch.setenv("TALKTHROUGH_HOME", str(tmp_path))
+    shutil.copytree(source, jobs.job_dir(job_id))
+    return two_voice
+
+
+def _embedding_path(name: str) -> str:
+    with pytest.MonkeyPatch.context() as env:
+        env.setenv("TALKTHROUGH_HOME", str(_models_cache()))
+        return str(diarize.ensure_model_file(diarize.EMBEDDING_MODELS[name]))
+
+
+@pytest.mark.parametrize(
+    "model_name",
+    ["wespeaker_en_voxceleb_resnet34_LM", "3dspeaker_speech_campplus_sv_en_voxceleb_16k"],
+)
 def test_explicit_diarize_amends_on_embedding_model_change(
-    two_voice: ProcessResult, monkeypatch: pytest.MonkeyPatch
+    amend_job: ProcessResult, monkeypatch: pytest.MonkeyPatch, model_name: str
 ) -> None:
-    """v0.2.2: explicit diarize=true + a different resolved embedding model
-    re-runs ONLY diarization — labels re-land, engine fields update, whisper
-    stays untouched. MUTATES the two-voice job: keep this test LAST."""
-    stored = two_voice.manifest.transcript.diarization
+    """A different embedding model re-runs only diarization on explicit request."""
+    stored = amend_job.manifest.transcript.diarization
     assert stored is not None and stored.available
 
-    saved_home = os.environ["TALKTHROUGH_HOME"]
-    os.environ["TALKTHROUGH_HOME"] = str(_models_cache())
-    try:
-        wespeaker = diarize.ensure_model_file(
-            diarize.EMBEDDING_MODELS["wespeaker_en_voxceleb_resnet34_LM"]
-        )
-    finally:
-        os.environ["TALKTHROUGH_HOME"] = saved_home
-    monkeypatch.setenv("TALKTHROUGH_DIARIZATION_EMB_MODEL", str(wespeaker))
-    assert stored.embedding_model != str(wespeaker)
+    embedding_path = _embedding_path(model_name)
+    monkeypatch.setenv("TALKTHROUGH_DIARIZATION_EMB_MODEL", embedding_path)
+    assert stored.embedding_model != embedding_path
 
     # an env change WITHOUT explicit intent must not invalidate the store
     untouched = pipeline.process_media(str(TWO_VOICE_M4A))
@@ -593,10 +607,10 @@ def test_explicit_diarize_amends_on_embedding_model_change(
         str(TWO_VOICE_M4A), diarize_speakers=True, num_speakers=TWO_VOICE_NUM_SPEAKERS
     )
     assert amended.reused is True and amended.amended is True
-    assert amended.manifest.created_at == two_voice.manifest.created_at
+    assert amended.manifest.created_at == amend_job.manifest.created_at
     after = amended.manifest.transcript.diarization
     assert after is not None and after.available
-    assert after.embedding_model == str(wespeaker)
+    assert after.embedding_model == embedding_path
     assert after.amend_reason == "embedding_model"
     assert after.detected_num_speakers == TWO_VOICE_NUM_SPEAKERS
     assert [stat.label for stat in after.speakers] == ["S1", "S2"]
@@ -618,17 +632,16 @@ def test_explicit_diarize_amends_on_embedding_model_change(
 
 
 def test_failed_amend_construction_leaves_stored_labels_untouched(
-    two_voice: ProcessResult, monkeypatch: pytest.MonkeyPatch
+    amend_job: ProcessResult, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """v0.2.3 fail-fast — the 0.2.2-eval failure injection, end-to-end: a
     fat-fingered TALKTHROUGH_DIARIZATION_EMB_MODEL + explicit diarize=true
     on a job with WORKING labels errors out (store byte-identical) instead
     of overwriting them with available:false; correcting the env amends
-    cleanly right after. Runs last: the recovery amend mutates the two-voice
-    job (back to the session's default embedding model)."""
-    good_emb = os.environ["TALKTHROUGH_DIARIZATION_EMB_MODEL"]
-    manifest_path = jobs.job_dir(two_voice.manifest.job_id) / "manifest.json"
-    stored = jobs.load_job(two_voice.manifest.job_id).transcript.diarization
+    cleanly right after."""
+    good_emb = _embedding_path("wespeaker_en_voxceleb_resnet34_LM")
+    manifest_path = jobs.job_dir(amend_job.manifest.job_id) / "manifest.json"
+    stored = jobs.load_job(amend_job.manifest.job_id).transcript.diarization
     assert stored is not None and stored.available
     before = manifest_path.read_bytes()
 
@@ -643,11 +656,11 @@ def test_failed_amend_construction_leaves_stored_labels_untouched(
             str(TWO_VOICE_M4A), diarize_speakers=True, num_speakers=TWO_VOICE_NUM_SPEAKERS
         )
     assert manifest_path.read_bytes() == before, "store must stay byte-identical"
-    survivor = jobs.load_job(two_voice.manifest.job_id).transcript.diarization
+    survivor = jobs.load_job(amend_job.manifest.job_id).transcript.diarization
     assert survivor is not None and survivor.available
     assert [stat.label for stat in survivor.speakers] == ["S1", "S2"]
 
-    # recovery: fixed env (differs from the stored wespeaker labels) → the
+    # recovery: fixed env (differs from the default model) → the
     # same call now amends and lands fresh labels
     monkeypatch.setenv("TALKTHROUGH_DIARIZATION_EMB_MODEL", good_emb)
     recovered = pipeline.process_media(
