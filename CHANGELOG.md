@@ -4,6 +4,28 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [SemVer](https://semver.org/).
 
+## [0.4.5] — 2026-12-22
+
+### Fixed
+
+- First-time downloads of the optional WeSpeaker ResNet34-LM and 3D-Speaker
+  CAM++ models work again. The upstream files changed at their existing URLs.
+  Talkthrough verifies the updated SHA-256 digests before installing them.
+  The default TitaNet-Small model and existing local caches are unchanged.
+
+### Maintenance
+
+- Test speaker reassignment with both optional models on a two-voice recording.
+- Refresh the development lockfile, including MCP SDK 2.2.0 and Pillow 13.0.0,
+  and update the pinned GitHub Actions. Fresh installs resolve dependencies
+  from the published package requirements.
+
+### Upgrading
+
+Update the plugin or pin the server to `talkthrough-mcp[diarization,url]==0.4.5`
+and restart the MCP client. Retry any failed diarization request. Existing
+jobs need no migration.
+
 ## [0.4.4] — 2026-10-23
 
 ### Fixed
