@@ -35,7 +35,7 @@ Stage 1 can outlast the MCP client's startup timeout. Warm the exact
 launcher from your installed config after updating the plugin:
 
 ```bash
-uvx --python ">=3.11,<3.14" "talkthrough-mcp[diarization,url]==0.4.4" --version
+uvx --python ">=3.11,<3.14" "talkthrough-mcp[diarization,url]==0.4.5" --version
 ```
 
 This installs the Python environment and reports the server version and
@@ -305,6 +305,13 @@ requires-dist = ["sherpa-onnx-core==1.13.4"]
 ```
 
 `uvx` and `pip` installs are unaffected (they read the wheel metadata).
+
+## WeSpeaker or 3D-Speaker fails SHA-256 verification
+
+If a first download fails on 0.4.4 or earlier, update to 0.4.5 or later
+and retry. The upstream files changed at the same URLs. Talkthrough still
+checks each new download against a pinned digest. Keep working cached
+models in place. The default TitaNet-Small model is unaffected.
 
 ## Diarization on an offline machine
 
